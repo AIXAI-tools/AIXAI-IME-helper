@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $AppName = '輸入法小幫手 IME Helper'
-$AppVersion = if ($env:IME_HELPER_VERSION) { $env:IME_HELPER_VERSION } else { '1.0.0' }
+$AppVersion = if ($env:IME_HELPER_VERSION) { $env:IME_HELPER_VERSION } else { '1.0.1' }
 $Repo = 'AIXAI-tools/AIXAI-IME-helper'
 $AssetName = 'IME-Helper.cmd'
 $UserAgent = 'AIXAI-IME-helper'

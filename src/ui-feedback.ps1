@@ -41,7 +41,9 @@ function New-FeedbackForm([string]$ref = '') {
         $body = "## 說明`n$text`n"
         if ($contact.Text.Trim()) { $body += "`n## 聯絡方式`n$($contact.Text.Trim())`n" }
         $fence = '```'
-        if ($cDiag.Checked) { $body += "`n## 狀況報告`n$fence`n$(Get-DiagReport)`n$fence`n" } else { $body += "`n版本：IME Helper $AppVersion`n" }
+        # 報告是給文字框看的 CRLF，送出時統一成 LF，避免收件端每行多一個空行
+        $diag = (Get-DiagReport) -replace "`r`n", "`n"
+        if ($cDiag.Checked) { $body += "`n## 狀況報告`n$fence`n$diag`n$fence`n" } else { $body += "`n版本：IME Helper $AppVersion`n" }
         $first = ($text -split "`n")[0]
         $title = '使用者回報：' + $first.Substring(0, [Math]::Min(30, $first.Length))
         $id = New-ReportId
