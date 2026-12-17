@@ -4,13 +4,15 @@
 
 ## ⬇ 下載
 
-**[下載 IME-Helper.cmd](https://github.com/AIXAI-tools/AIXAI-IME-helper/releases/latest/download/IME-Helper.cmd)**
+**[下載 IME-Helper.exe](https://github.com/AIXAI-tools/AIXAI-IME-helper/releases/latest/download/IME-Helper.exe)**
 
-只有一個檔案，點兩下就會打開，不用安裝，也不需要系統管理員權限。支援 Windows 10、Windows 11。
+只有一個執行檔，點兩下就會立刻打開，不用安裝，也不需要系統管理員權限。支援 Windows 10、Windows 11。
 
-> 從網路下載 `.cmd` 檔時，瀏覽器或 Windows 可能會跳出警告，這是一般的保護提醒：
+> 本程式沒有商業程式碼簽章（會顯示「不明發行者」），第一次開啟時 Windows SmartScreen 可能會跳出保護提醒，這是正常現象：
 > - **瀏覽器說「可能有害」**：按「保留」（Edge 要先按「…」再選「保留」）。
 > - **Windows 說「Windows 已保護您的電腦」**：按「其他資訊」→「仍要執行」。
+>
+> 原本使用舊版 `IME-Helper.cmd`（v1.0.x）的使用者不需要手動重抓，直接點小幫手底部的「↑ 有新版」就會自動換成 `IME-Helper.exe`。
 
 ![輸入法清單](assets/screens/tab1.png)
 
@@ -42,7 +44,7 @@
 - 只改**目前登入的這個帳號**的輸入法設定；英文、日文等其他語言不會動，簡體中文只有主動勾選移除時才會動。
 - 第一次修改前會**自動備份**，隨時可以到「還原」分頁改回來。
 - 「套用到登入畫面」是唯一需要系統管理員權限的功能，會先跳出確認視窗。
-- 程式是公開的 PowerShell 原始碼（`src/` 資料夾），可以用記事本打開 `IME-Helper.cmd` 檢查。
+- 程式原始碼全部公開（`src-cs/` 資料夾），用 Windows 內建的編譯器就能自己編出同一支 `IME-Helper.exe`。
 
 ## 回報問題、更新
 
@@ -52,11 +54,11 @@
 ## 開發
 
 ```
-powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1        # 把 src/ 組成 dist/IME-Helper.cmd
-powershell -NoProfile -ExecutionPolicy Bypass -File tests\unit.ps1   # 邏輯測試（不會改到真的設定）
+powershell -NoProfile -ExecutionPolicy Bypass -File build-exe.ps1          # 用 Windows 內建 csc 把 src-cs/ 編成 dist/IME-Helper.exe
+powershell -NoProfile -ExecutionPolicy Bypass -File tests-cs\build-test.ps1  # 邏輯測試（不會改到真的設定）
 ```
 
-原始碼依功能拆成 `src/` 底下的模組（輸入法清單、微軟注音與快捷鍵、修復、備份還原、狀況報告、連網、畫面），`build.ps1` 依序接成單一檔案發布。
+v1.1.0 起改為 C# 執行檔（`src-cs/`，依功能拆成畫面 `Ui*.cs` 與後端 `Backend*.cs`），不需要安裝任何套件。`src/` 是 v1.0.x 的 PowerShell 版，保留作對照；`src/transition/` 是讓舊版自動換成 exe 的過渡檔（`build-transition.ps1`）。
 
 ## 授權
 
