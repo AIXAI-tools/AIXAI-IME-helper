@@ -16,23 +16,28 @@ function New-ListTab {
     Add-Label $p '勾選要出現在切換清單裡的輸入法：' 14 12 440 22 `
         '按 Windows 鍵＋空白鍵、或點工作列右下角的「中／英」時，會輪流出現的就是這份清單。沒勾的輸入法不會被解除安裝，之後隨時可以再勾回來。' | Out-Null
     $list = New-Object System.Windows.Forms.CheckedListBox
-    $list.SetBounds(14, 38, 456, 150)
+    $list.SetBounds(14, 36, 456, 122)
     $list.CheckOnClick = $true
     $list.IntegralHeight = $false   # 不然高分辨率螢幕會被放大兩次
     $list.DisplayMember = 'Name'
     Set-Tip $list '這裡列出這台電腦已經安裝的繁體中文輸入法。嘸蝦米等第三方輸入法要先自己安裝，才會出現在這裡。'
     $p.Controls.Add($list)
 
-    Add-Label $p '預設輸入法：' 14 200 100 24 '每次打開新程式時，一開始用的輸入法。' | Out-Null
+    Add-Label $p '預設輸入法：' 14 169 100 24 '每次打開新程式時，一開始用的輸入法。' | Out-Null
     $combo = New-Object System.Windows.Forms.ComboBox
     $combo.DropDownStyle = 'DropDownList'
     $combo.DisplayMember = 'Name'
-    $combo.SetBounds(116, 197, 250, 26)
+    $combo.SetBounds(116, 166, 250, 26)
     Set-Tip $combo '只能從上面有勾的輸入法裡選。'
     $p.Controls.Add($combo)
 
-    Add-Label $p '只會改「中文（台灣）」底下的輸入法，英文、日文等其他語言不會動。' 14 236 456 22 '' (New-UiFont 9) $ColorGray | Out-Null
-    $apply = Add-Button $p '套用' 370 270 100 '第一次修改前會自動備份，隨時可以到「還原」分頁改回來。' -Primary
+    $rmSimp = Add-Check $p '同時移除「簡體中文（中國）」語言（拼音等簡體輸入法會一起從切換清單消失）' 14 200 456 `
+        '如果這台電腦原本有簡體中文語言，勾選後會一併移除。移除後如果還需要，隨時可以到「還原」分頁復原。'
+    $rmSimp.Height = 40
+    $rmSimp.Visible = $false
+
+    Add-Label $p '只會改「中文（台灣）」；英文、日文等其他語言不會動，簡體中文只有勾選上面那項才會移除。' 14 244 456 34 '' (New-UiFont 9) $ColorGray | Out-Null
+    $apply = Add-Button $p '套用' 370 282 100 '第一次修改前會自動備份，隨時可以到「還原」分頁改回來。' -Primary
 
     $syncCombo = {
         $keep = $combo.SelectedItem
@@ -49,7 +54,8 @@ function New-ListTab {
         $tips = @($list.CheckedItems | ForEach-Object { $_.Tip })
         if ($tips.Count -eq 0) { Show-Msg '至少要勾一個輸入法。' 'Warning'; return }
         $def = if ($combo.SelectedItem) { $combo.SelectedItem.Tip } else { $tips[0] }
-        Invoke-UiAction { Set-ImeList $tips $def } '完成！切換清單已更新。已經開著的程式，可能要關掉重開才會套用。' | Out-Null
+        $rm = $rmSimp.Visible -and $rmSimp.Enabled -and $rmSimp.Checked
+        Invoke-UiAction { Set-ImeList $tips $def -RemoveSimplified:$rm } '完成！切換清單已更新。已經開著的程式，可能要關掉重開才會套用。' | Out-Null
     }.GetNewClosure())
 
     [void]$script:Refreshers.Add({
@@ -60,6 +66,21 @@ function New-ListTab {
         & $syncCombo
         $hit = @($combo.Items) | Where-Object { $_.Tip -eq $state.Default } | Select-Object -First 1
         if ($hit) { $combo.SelectedItem = $hit }
+
+        $hasSimp = @($state.Simplified).Count -gt 0
+        $isSimpUi = Test-SimplifiedIsDisplayLanguage
+        $rmSimp.Visible = $hasSimp -or $isSimpUi
+        if ($isSimpUi) {
+            $rmSimp.Checked = $false
+            $rmSimp.Enabled = $false
+            $rmSimp.ForeColor = $ColorGray
+            $rmSimp.Text = '無法移除簡體中文語言（目前 Windows 顯示語言是簡體中文，請先改為繁體中文）'
+        } else {
+            $rmSimp.Enabled = $true
+            $rmSimp.ForeColor = [System.Drawing.SystemColors]::ControlText
+            $rmSimp.Text = '同時移除「簡體中文（中國）」語言（拼音等簡體輸入法會一起從切換清單消失）'
+            if (-not $hasSimp) { $rmSimp.Checked = $false }
+        }
     }.GetNewClosure())
     return $p
 }

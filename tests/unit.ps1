@@ -36,6 +36,52 @@ if ($liu) {
 Check '清單空的要擋' (Throws { Set-ImeList @() '' })
 Check '預設不在清單要擋' (Throws { Set-ImeList @($BopomofoTip) '0404:{X}{Y}' })
 
+Write-Host '== 簡體中文偵測與移除'
+$fakeWithSimp = @(
+    [pscustomobject]@{ LanguageTag = 'zh-Hant-TW' },
+    [pscustomobject]@{ LanguageTag = 'zh-Hans-CN' },
+    [pscustomobject]@{ LanguageTag = 'zh-cn' },
+    [pscustomobject]@{ LanguageTag = 'zh-SG' },
+    [pscustomobject]@{ LanguageTag = 'en-US' }
+)
+$fakeNoSimp = @(
+    [pscustomobject]@{ LanguageTag = 'zh-Hant-TW' },
+    [pscustomobject]@{ LanguageTag = 'en-US' }
+)
+Check '偵測簡體中文項目' ((Get-SimplifiedZhEntries $fakeWithSimp).Count -eq 3)
+Check '無簡體中文回傳空' ((Get-SimplifiedZhEntries $fakeNoSimp).Count -eq 0)
+
+try {
+    function Get-WinUserLanguageList {
+        $l = New-WinUserLanguageList 'zh-Hant-TW'
+        $l.Add('zh-Hans-CN')
+        return , $l
+    }
+    $stSimp = Get-ImeListState
+    Check 'Get-ImeListState 回報 Simplified' ($stSimp.Simplified -contains 'zh-Hans-CN')
+
+    $script:DryLog.Clear()
+    Set-ImeList @($BopomofoTip) $BopomofoTip
+    Check '未勾移除時保留 zh-Hans-CN' ([bool]($script:DryLog | Where-Object { $_ -like '語言清單 zh-Hans-CN*' }))
+
+    $script:DryLog.Clear()
+    Set-ImeList @($BopomofoTip) $BopomofoTip -RemoveSimplified
+    Check '勾選 -RemoveSimplified 後移除 zh-Hans' (-not ($script:DryLog | Where-Object { $_ -like '語言清單 zh-Hans*' }))
+    Check '移除簡體後仍保留 zh-Hant-TW' ([bool]($script:DryLog | Where-Object { $_ -like '語言清單 zh-Hant-TW*' }))
+} finally {
+    Remove-Item function:Get-WinUserLanguageList -ErrorAction SilentlyContinue
+}
+
+try {
+    $env:IME_HELPER_TEST_UI_LANG = 'zh-Hans-CN'
+    Check '顯示語言是簡體中文時偵測為 true' (Test-SimplifiedIsDisplayLanguage)
+    $errMsg = ''
+    try { Set-ImeList @($BopomofoTip) $BopomofoTip -RemoveSimplified } catch { $errMsg = $_.Exception.Message }
+    Check '顯示語言是簡體中文時阻擋移除' ($errMsg -like '*Windows 介面是簡體中文*')
+} finally {
+    $env:IME_HELPER_TEST_UI_LANG = $null
+}
+
 Write-Host '== 微軟注音'
 Set-BopomofoState $true $true $false
 Check '寫成字串 0x00000001' ((Get-RegRaw $ImetcKey 'Default Input Mode') -eq '0x00000001')
@@ -68,6 +114,29 @@ Check '復原回傳 OK' ((Restore-Backup) -eq 'OK')
 Check '復原：原本有的值回原值' ((Get-RegRaw $ImetcKey 'Default Input Mode') -eq '0x00000000')
 Check '復原：原本沒有的值移除' ($null -eq (Get-RegRaw $ToggleKey 'Layout Hotkey'))
 Check '復原：語言清單照備份重建' ((@($script:DryLog | Where-Object { $_ -like '語言清單*' })).Count -eq @($bk.languages).Count)
+
+$pinyinTip = '0804:{81D4E9C9-1D3B-41BC-9E6C-4B40BF79E35E}{FA550B04-5AD7-411F-A5AC-CA038EC515D7}'
+$simpBackup = [ordered]@{
+    savedAt   = '2026-12-17 00:00:00'
+    version   = '1.0.2'
+    override  = $BopomofoTip
+    languages = @(
+        [ordered]@{ tag = 'zh-Hant-TW'; tips = @($BopomofoTip) },
+        [ordered]@{ tag = 'zh-Hans-CN'; tips = @($pinyinTip) }
+    )
+    registry  = @()
+    perApp    = $false
+    legacyBar = $false
+}
+$origBackupJson = Get-Content -LiteralPath $BackupFile -Raw -Encoding UTF8
+try {
+    $simpBackup | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $BackupFile -Encoding UTF8
+    $script:DryLog.Clear()
+    Check '復原含簡體中文的備份回傳 OK' ((Restore-Backup) -eq 'OK')
+    Check '復原重新加回 zh-Hans-CN 與拼音' ([bool]($script:DryLog | Where-Object { $_ -eq "語言清單 zh-Hans-CN: $pinyinTip" }))
+} finally {
+    Set-Content -LiteralPath $BackupFile -Value $origBackupJson -Encoding UTF8
+}
 $script:DryLog.Clear()
 Restore-WindowsDefault | Out-Null
 $b = Get-BopomofoState; $h = Get-HotkeyState
